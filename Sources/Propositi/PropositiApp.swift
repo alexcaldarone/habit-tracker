@@ -6,7 +6,11 @@ import PropositiCore
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     var openToday: (() -> Void)?
     var pendingOpen = false
-    func applicationWillFinishLaunching(_ notification: Notification) { UNUserNotificationCenter.current().delegate = self }
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Native controls should use the same light appearance as the app's fixed palette.
+        NSApp.appearance = NSAppearance(named: .aqua)
+        UNUserNotificationCenter.current().delegate = self
+    }
     func applicationDidFinishLaunching(_ notification: Notification) { NSApp.setActivationPolicy(.regular) }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
