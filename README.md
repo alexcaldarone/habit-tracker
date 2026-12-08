@@ -4,26 +4,19 @@ A local-first Mac habit tracker. Check off habits in a weekly grid or from the m
 
 ![Schedule piano practice for Tuesdays and Thursdays, check off Thursday in the weekly grid, and see a four-day streak in Stats.](docs/images/propositi-walkthrough.gif)
 
-## Clone and run
+## Install on your Mac
 
-You’ll need macOS 14 or later and Swift 6.1 or later. Check with `swift --version`. If the developer tools are missing, run `xcode-select --install` and finish the installer. A private clone requires a GitHub account with access.
-
-Run these commands in Terminal.
+You’ll need macOS 14+ and Swift 6.1+. If the developer tools are missing, run `xcode-select --install`. In Terminal, clone the project once and install it.
 
 ```sh
 git clone https://github.com/alexcaldarone/habit-tracker.git
 cd habit-tracker
-./Scripts/build-app.sh
-open dist/Propositi.app
+./Scripts/update-app.sh
 ```
 
-The script builds and locally signs the app for your Mac.
+**After a merge**, save any open habit draft, quit Propositi with **⌘Q**, and run `./Scripts/update-app.sh` again from the checkout. If your clone predates the script, first run `git pull --ff-only` on `main`. The updater builds the latest `main` from `origin` in a temporary folder, replaces `/Applications/Propositi.app`, and opens it. Your habits stay in Application Support. To pin this copy, Control-click its Dock icon and choose **Options → Keep in Dock**.
 
-## Install in Applications and keep in Dock
-
-1. Quit Propositi with **⌘Q**. From the checkout, run `open dist` to reveal the bundle in Finder.
-2. Drag **Propositi.app** into **Applications** and open that copy. You can now find it in Launchpad on macOS 14–15 or in Spotlight’s Apps view on newer macOS versions.
-3. Control-click its Dock icon and choose **Options → Keep in Dock**.
+**Download an Apple silicon build.** Sign in to GitHub, open the latest successful [main build](https://github.com/alexcaldarone/habit-tracker/actions/workflows/tests.yml?query=branch%3Amain+event%3Apush), and download `Propositi-apple-silicon.zip` under **Artifacts**. Quit Propositi, unzip the download, and drag the app into Applications. These builds are ad-hoc signed and macOS may block a downloaded copy. The local install command above also works on Intel Macs.
 
 ## Everyday use
 
@@ -32,4 +25,4 @@ The script builds and locally signs the app for your Mac.
 - **Reminders** are under the bell. Choose a time for each daypart and allow macOS notifications. Propositi schedules unfinished habits up to 21 days ahead and refreshes the schedule while running. Closing the window keeps the menu bar checklist available.
 - **Backups** are under **Settings → Export backup / Restore backup**. Your local database lives at `~/Library/Application Support/Propositi/tracker.sqlite`.
 
-To work on the source, open `Package.swift` in Xcode and run `swift test` from the checkout.
+To work on your current branch, run `swift test` and `./Scripts/build-app.sh` from the checkout. The development build is in `dist/Propositi.app`.

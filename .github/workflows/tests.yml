@@ -26,3 +26,28 @@ jobs:
           persist-credentials: false
       - run: swift --version
       - run: swift test
+      - name: Package the Apple silicon app
+        run: |
+          ./Scripts/build-app.sh
+          lipo dist/Propositi.app/Contents/MacOS/Propositi -verify_arch arm64
+          ditto -c -k --keepParent dist/Propositi.app dist/Propositi-apple-silicon.zip
+      - name: Verify a local app update
+        run: |
+          git switch -C main "$GITHUB_SHA"
+          git clone --depth 1 --branch main "file://$GITHUB_WORKSPACE" "$RUNNER_TEMP/checkout"
+          apps="$RUNNER_TEMP/Applications"
+          mkdir "$apps" "$RUNNER_TEMP/test-bin"
+          ditto dist/Propositi.app "$apps/Propositi.app"
+          touch "$apps/Propositi.app/old-version-only"
+          # Exercise the on-disk update without starting a GUI on the runner.
+          ln -s /usr/bin/true "$RUNNER_TEMP/test-bin/open"
+          PATH="$RUNNER_TEMP/test-bin:$PATH" "$RUNNER_TEMP/checkout/Scripts/update-app.sh" "$apps"
+          test ! -e "$apps/Propositi.app/old-version-only"
+          test "$(plutil -extract PropositiGitCommit raw "$apps/Propositi.app/Contents/Info.plist")" = "$GITHUB_SHA"
+          codesign --verify --strict "$apps/Propositi.app"
+      - name: Upload the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/Propositi-apple-silicon.zip
+          archive: false
+          if-no-files-found: error
