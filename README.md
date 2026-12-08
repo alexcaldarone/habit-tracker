@@ -2,6 +2,8 @@
 
 A local-first Mac habit tracker. Check off habits in a weekly grid or from the menu bar, then open **Stats** to see your streaks and a year of daily completions.
 
+![Schedule piano practice for Tuesdays and Thursdays, check off Thursday in the weekly grid, and see a four-day streak in Stats.](docs/images/propositi-walkthrough.gif)
+
 ## Clone and run
 
 You’ll need macOS 14 or later and Swift 6.1 or later. Check with `swift --version`. If the developer tools are missing, run `xcode-select --install` and finish the installer. A private clone requires a GitHub account with access.
