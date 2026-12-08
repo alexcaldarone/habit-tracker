@@ -33,9 +33,8 @@ jobs:
           ditto -c -k --keepParent dist/Propositi.app dist/Propositi-apple-silicon.zip
       - name: Verify a local app update
         run: |
-          git init --bare "$RUNNER_TEMP/upstream.git"
-          git push "$RUNNER_TEMP/upstream.git" HEAD:refs/heads/main
-          git clone --branch main "$RUNNER_TEMP/upstream.git" "$RUNNER_TEMP/checkout"
+          git switch -C main "$GITHUB_SHA"
+          git clone --depth 1 --branch main "file://$GITHUB_WORKSPACE" "$RUNNER_TEMP/checkout"
           apps="$RUNNER_TEMP/Applications"
           mkdir "$apps" "$RUNNER_TEMP/test-bin"
           ditto dist/Propositi.app "$apps/Propositi.app"
