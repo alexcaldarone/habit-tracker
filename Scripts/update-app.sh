@@ -15,7 +15,7 @@ trap 'rm -rf "$source_dir" "$stage"' EXIT
 
 git clone --quiet --depth 1 --single-branch --branch main -- "$origin" "$source_dir"
 revision=$(git -C "$source_dir" rev-parse --short HEAD)
-echo "Building main at $revision…"
+printf 'Building main at %s...\n' "$revision"
 "$source_dir/Scripts/build-app.sh" "$stage"
 
 installed="$applications_dir/Propositi.app"
