@@ -3,7 +3,7 @@ import PropositiCore
 
 struct WeekView: View {
     @EnvironmentObject private var store: Store
-    @FocusState private var focus: Check?
+    @FocusState.Binding var focus: Check?
     @State private var archiveTarget: Habit?
     var days: [Day] { (0..<7).map { store.week.adding($0) } }
     func visibleRule(_ habit: Habit) -> Rule? {
