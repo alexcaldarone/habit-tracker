@@ -1,9 +1,16 @@
 import SwiftUI
 import PropositiCore
 
+private func completionSummary(for day: Day, score: Score) -> String {
+    let count = score.done == 1 ? "1 habit completed" : "\(score.done) habits completed"
+    let schedule = score.due == 0 ? "nothing scheduled" : "\(score.due) scheduled"
+    return "\(displayDate(day)) · \(count) · \(schedule)"
+}
+
 struct ActivityCalendar: View {
     @EnvironmentObject var store: Store
     var compact = false
+    var hoveredDay: Binding<Day?> = .constant(nil)
     var picked: (Day) -> Void
     var body: some View {
         let start = compact ? store.today.monday.adding(-21) : store.today.adding(-364).monday
@@ -30,12 +37,16 @@ struct ActivityCalendar: View {
                         ForEach(0..<7,id:\.self) { weekday in
                             let day = monday.adding(weekday), score = store.model.score(on:day)
                             let active = day <= store.today && (compact || day >= store.today.adding(-364))
-                            let label = displayDate(day) + (active ? (score.due > 0 ? " · \(score.done) of \(score.due) complete" : " · Nothing scheduled") : "")
+                            let label = active ? completionSummary(for:day,score:score) : displayDate(day)
                             Button { picked(day) } label: {
                                 RoundedRectangle(cornerRadius:2).fill(active ? Ink.levels[score.level] : Ink.canvas)
                                     .overlay { if !active { RoundedRectangle(cornerRadius:2).strokeBorder(Ink.line,style:StrokeStyle(lineWidth:1,dash:[1,1])) } }
                                     .frame(width:side,height:side)
                             }.buttonStyle(.plain).disabled(!active).help(label).accessibilityLabel(label)
+                            .onHover { inside in
+                                if inside && active { hoveredDay.wrappedValue = day }
+                                else if hoveredDay.wrappedValue == day { hoveredDay.wrappedValue = nil }
+                            }
                         }
                     }
                 }
@@ -46,6 +57,7 @@ struct ActivityCalendar: View {
 struct Statistics: View {
     @EnvironmentObject var store: Store
     @State private var expanded = false
+    @State private var hoveredDay: Day?
     var body: some View {
         let today = store.today, model = store.model
         let days = (today.monday.raw...today.raw).map { Day($0) }
@@ -66,8 +78,12 @@ struct Statistics: View {
                 metric(due == 0 ? "—" : "\(Int((100*Double(done)/Double(due)).rounded()))%","\(done) of \(due) checks this week")
             }.padding(14).background(Ink.subtle).panelFrame()
             HStack { Text("Daily completion").font(.headline); Spacer(); Text("Past 365 days").foregroundStyle(Ink.muted) }
-            ScrollView(.horizontal) { ActivityCalendar(picked:{ store.openWeek($0) }).padding(.vertical,2) }
+            ScrollView(.horizontal) { ActivityCalendar(hoveredDay:$hoveredDay,picked:{ store.openWeek($0) }).padding(.vertical,2) }
             HStack(spacing:4) {
+                if let day = hoveredDay {
+                    Text(completionSummary(for:day,score:model.score(on:day)))
+                        .foregroundStyle(Ink.text)
+                }
                 Spacer(); Text("Fewer")
                 ForEach(0..<5,id:\.self) { i in RoundedRectangle(cornerRadius:2).fill(Ink.levels[i]).frame(width:10,height:10) }
                 Text("All")
