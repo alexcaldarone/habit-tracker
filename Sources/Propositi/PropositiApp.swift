@@ -51,6 +51,7 @@ struct MainWindow: View {
     @EnvironmentObject var store: Store
     @Environment(\.openWindow) var openWindow
     let delegate: AppDelegate
+    @FocusState private var focusedCheck: Check?
     @State private var manage = false
     @State private var editAfterManage: Habit?
     var body: some View {
@@ -71,11 +72,13 @@ struct MainWindow: View {
                                 .buttonStyle(ActionStyle(primary:true)).disabled(!store.available)
                         }
                         if store.showStats { Statistics() }
-                        else { WeekView().environment(\.gridColumnWidth,max(45,min(100,(geometry.size.width - 54)*0.091))) }
+                        else { WeekView(focus:$focusedCheck).environment(\.gridColumnWidth,max(45,min(100,(geometry.size.width - 54)*0.091))) }
                     }.padding(22).frame(maxWidth:.infinity,alignment:.topLeading)
                 }
             }
         }.frame(minWidth:660,minHeight:400).background(Ink.canvas).foregroundStyle(Ink.text).tint(Ink.blue)
+        .contentShape(Rectangle())
+        .onTapGesture { focusedCheck = nil }
         .onAppear {
             delegate.openToday = { store.openWeek(store.today); openWindow(id:"tracker"); NSApp.activate(ignoringOtherApps:true) }
             if delegate.pendingOpen { delegate.pendingOpen = false; delegate.openToday?() }
