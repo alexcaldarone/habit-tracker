@@ -15,6 +15,15 @@ private func makeModel(_ habits: [Habit]) -> Tracker { var model = Tracker(); mo
         #expect(!rule.includes(monday.adding(-1)))
     }
 }
+@Test func everyOtherDayStartsOnTheSelectedDate() {
+    for weekday in 0..<7 {
+        let start = monday.adding(weekday)
+        let schedule = Schedule(start:start, end:start.adding(16), everyOtherDay:true)
+        let offsets = (-2...18).filter { schedule.includes(start.adding($0)) }
+        #expect(offsets == [0, 2, 4, 6, 8, 10, 12, 14, 16])
+        #expect(schedule.summary == "Every other day")
+    }
+}
 @Test func twiceWeeklyAlternatingFromMidweekWithInclusiveEnd() {
     let s = Schedule(start:monday.adding(2),end:monday.adding(17),days:[1,3],interval:2)
     let due = (0..<28).filter { s.includes(monday.adding($0)) }
@@ -39,6 +48,12 @@ private func makeModel(_ habits: [Habit]) -> Tracker { var model = Tracker(); mo
     model.checks.insert(Check(h.id,thu))
     #expect(model.streak(through:monday.adding(7)).current == 2)
     #expect(model.streak(through:monday.adding(7)).best == 2)
+
+    let alternating = habit(Schedule(start:tue, everyOtherDay:true))
+    var alternatingModel = makeModel([alternating])
+    alternatingModel.checks = [Check(alternating.id,tue), Check(alternating.id,thu)]
+    #expect(alternatingModel.score(on:tue.adding(1)).due == 0)
+    #expect(alternatingModel.streak(through:thu.adding(1)).current == 2)
 }
 @Test func skillAndOverallRequireAllDue() {
     let a = habit(Schedule(start:monday)), b = habit(Schedule(start:monday),name:"Scales")
@@ -64,13 +79,18 @@ private func makeModel(_ habits: [Habit]) -> Tracker { var model = Tracker(); mo
     #expect(h.due(on:monday.adding(9)) == nil)
 }
 @Test func databaseRoundTripConflictAndBackupValidation() throws {
+    let legacy = Data(#"{"start":{"raw":20794},"days":[1,3],"interval":2}"#.utf8)
+    let decoded = try JSONDecoder().decode(Schedule.self, from:legacy)
+    #expect(decoded == Schedule(start:Day(20794), days:[1,3], interval:2))
+
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at:dir) }
     let url = dir.appendingPathComponent("tracker.sqlite")
     let a = try Database(url:url), b = try Database(url:url)
     let old = try a.load(), stale = try b.load()
     let h = habit(Schedule(start:monday,days:[0,3],interval:3))
-    var new = makeModel([h]); new.checks.insert(Check(h.id,monday)); new.reminders[2].enabled = true
+    let alternating = habit(Schedule(start:monday, everyOtherDay:true))
+    var new = makeModel([h, alternating]); new.checks.insert(Check(h.id,monday)); new.reminders[2].enabled = true
     try a.save(new,replacing:old)
     #expect(throws:StorageError.self) { try b.save(Tracker(),replacing:stale) }
     let disk = try Database(url:url).load()
@@ -86,7 +106,8 @@ private func makeModel(_ habits: [Habit]) -> Tracker { var model = Tracker(); mo
 }
 @Test func endBeforeStartAndInvalidDaysRejected() {
     for s in [Schedule(start:monday,end:monday.adding(-1)),Schedule(start:monday,days:[]),
-              Schedule(start:monday,days:[7]),Schedule(start:monday,interval:0)] {
+              Schedule(start:monday,days:[7]),Schedule(start:monday,interval:0),
+              Schedule(start:monday,days:[0,2],everyOtherDay:true),Schedule(start:monday,interval:2,everyOtherDay:true)] {
         #expect(throws:TrackerError.self) { try makeModel([habit(s)]).validate() }
     }
 }
@@ -102,6 +123,11 @@ private func makeModel(_ habits: [Habit]) -> Tracker { var model = Tracker(); mo
     var cal = Calendar(identifier:.gregorian); cal.timeZone = zone
     #expect(requests.allSatisfy { cal.component(.hour,from:$0.date) == 18 && cal.component(.minute,from:$0.date) == 15 })
     #expect(Day(requests[0].date,zone:zone).weekday == 6)
+    let alternating = habit(Schedule(start:today, everyOtherDay:true))
+    model.habits = [alternating]
+    model.checks = [Check(alternating.id,today)]
+    let plan = ReminderPlan.pending(model:model,now:now,zone:zone)
+    #expect(plan.map { Day($0.date,zone:zone).raw - today.raw } == [2,4,6,8,10,12,14,16,18,20])
     model.reminders[2].enabled = false
     #expect(ReminderPlan.pending(model:model,now:now,zone:zone).isEmpty)
 }

@@ -2,11 +2,20 @@ import SwiftUI
 import PropositiCore
 
 private enum Preset: String, CaseIterable {
-    case daily = "Every day", weekdays = "Weekdays", weekends = "Weekends", twice = "Twice a week", custom = "Custom days"
+    case daily = "Every day", everyOtherDay = "Every other day"
+    case weekdays = "Weekdays", weekends = "Weekends", twice = "Twice a week", custom = "Custom days"
     var days: Set<Int> {
-        switch self { case .daily: return Set(0..<7); case .weekdays: return Set(0..<5); case .weekends: return [5,6]; case .twice: return [1,3]; case .custom: return [] }
+        switch self {
+        case .daily, .everyOtherDay: return Set(0..<7)
+        case .weekdays: return Set(0..<5)
+        case .weekends: return [5,6]
+        case .twice: return [1,3]
+        case .custom: return []
+        }
     }
-    static func infer(_ days: Set<Int>) -> Self {
+    static func infer(_ schedule: Schedule) -> Self {
+        if schedule.everyOtherDay { return .everyOtherDay }
+        let days = schedule.days
         if days == Self.daily.days { return .daily }
         if days == Self.weekdays.days { return .weekdays }
         if days == Self.weekends.days { return .weekends }
@@ -36,21 +45,28 @@ struct HabitEditor: View {
         let rule = route.habit?.latest
         let schedule = rule?.schedule ?? Schedule(start:today)
         _name = State(initialValue:rule?.name ?? ""); _skill = State(initialValue:rule?.skill ?? "")
-        _part = State(initialValue:rule?.part ?? .morning); _preset = State(initialValue:Preset.infer(schedule.days))
+        _part = State(initialValue:rule?.part ?? .morning); _preset = State(initialValue:Preset.infer(schedule))
         _days = State(initialValue:schedule.days); _interval = State(initialValue:schedule.interval)
         _start = State(initialValue:schedule.start.date()); _end = State(initialValue:(schedule.end ?? max(schedule.start,today).adding(30)).date())
         _hasEnd = State(initialValue:schedule.end != nil)
     }
-    var schedule: Schedule { Schedule(start:Day(start),end:hasEnd ? Day(end) : nil,days:days,interval:interval) }
+    var schedule: Schedule {
+        let last = hasEnd ? Day(end) : nil
+        if preset == .everyOtherDay {
+            return Schedule(start:Day(start), end:last, everyOtherDay:true)
+        }
+        return Schedule(start:Day(start), end:last, days:days, interval:interval)
+    }
     var nextDates: [Day] {
         let first = max(Day(start),today), s = schedule
         return (0..<(12*7*3)).lazy.map { first.adding($0) }.filter { s.includes($0) }.prefix(3).map { $0 }
     }
     var selectionValid: Bool { !days.isEmpty && (preset != .twice || days.count == 2) }
     var possible: Bool {
-        guard let last = schedule.end else { return true }
-        let first = route.habit == nil ? Day(start) : max(Day(start),today)
-        return (0..<(interval*7)).contains { let day = first.adding($0); return day <= last && schedule.includes(day) }
+        let rule = schedule
+        guard rule.end != nil else { return true }
+        let first = route.habit == nil ? rule.start : max(rule.start,today)
+        return (0..<(rule.interval * 7)).contains { rule.includes(first.adding($0)) }
     }
     var canSave: Bool { !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && selectionValid && possible && store.available }
     var body: some View {
@@ -82,7 +98,9 @@ struct HabitEditor: View {
                     Text(preset == .twice ? "Select exactly two days." : "Select at least one day.").font(.caption).foregroundStyle(Ink.muted)
                 }
             }
-            Stepper(value:$interval,in:1...12) { Text(interval == 1 ? "Repeat every week" : "Repeat every \(interval) weeks") }
+            if preset != .everyOtherDay {
+                Stepper(value:$interval,in:1...12) { Text(interval == 1 ? "Repeat every week" : "Repeat every \(interval) weeks") }
+            }
             HStack {
                 DatePicker("Starts",selection:$start,in:Day(-25567).date()...Day(109572).date(),displayedComponents:.date)
                 Spacer()
