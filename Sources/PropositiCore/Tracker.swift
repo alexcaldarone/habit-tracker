@@ -49,14 +49,28 @@ public struct Schedule: Codable, Equatable {
     public var end: Day?
     public var days: Set<Int>
     public var interval: Int
-    public init(start: Day, end: Day? = nil, days: Set<Int> = Set(0..<7), interval: Int = 1) {
+    public var everyOtherDay: Bool
+    public init(start: Day, end: Day? = nil, days: Set<Int> = Set(0..<7), interval: Int = 1, everyOtherDay: Bool = false) {
         self.start = start; self.end = end; self.days = days; self.interval = interval
+        self.everyOtherDay = everyOtherDay
+    }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        start = try values.decode(Day.self, forKey: .start)
+        end = try values.decodeIfPresent(Day.self, forKey: .end)
+        days = try values.decode(Set<Int>.self, forKey: .days)
+        interval = try values.decode(Int.self, forKey: .interval)
+        // Existing SQLite records and backups only used weekly schedules.
+        everyOtherDay = try values.decodeIfPresent(Bool.self, forKey: .everyOtherDay) ?? false
     }
     public func includes(_ day: Day) -> Bool {
-        guard day >= start, end.map({ day <= $0 }) ?? true, days.contains(day.weekday), interval > 0 else { return false }
+        guard day >= start, end.map({ day <= $0 }) ?? true else { return false }
+        if everyOtherDay { return (day.raw - start.raw).isMultiple(of: 2) }
+        guard days.contains(day.weekday), interval > 0 else { return false }
         return ((day.monday.raw - start.monday.raw) / 7).isMultiple(of: interval)
     }
     public var summary: String {
+        if everyOtherDay { return "Every other day" }
         let labels = days.sorted().map { Day.labels[$0] }.joined(separator: ", ")
         if interval > 1 { return "\(labels) · every \(interval) weeks" }
         if days.count == 7 { return "Every day" }
@@ -152,6 +166,7 @@ public struct Tracker: Codable, Equatable {
                 let s = rule.schedule
                 guard valid(rule.effective), valid(s.start), s.end.map({ valid($0) && $0 >= s.start }) ?? true,
                       !s.days.isEmpty, s.days.isSubset(of: Set(0..<7)), (1...12).contains(s.interval),
+                      !s.everyOtherDay || (s.days.count == 7 && s.interval == 1),
                       !rule.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       previous.map({ $0 < rule.effective }) ?? true else { throw TrackerError.invalidBackup }
                 previous = rule.effective
